@@ -37,9 +37,11 @@ type Runtime = {
   bootstrapToken: string;
   bootstrapEmail: string;
   resend?: ResendProvider;
+  sendEmail: (input: { to: string; subject: string; text: string; fromName?: string }) => Promise<any>;
+  sendWhatsApp: (input: { phone: string; phoneNumberId?: string; templateName?: string; templateParams?: string[]; messageText: string }) => Promise<any>;
 };
 
-const runtimeCache = new WeakMap<object, Runtime>();
+let runtimeCache: Runtime | undefined;
 
 function createRuntime(env: Bindings): Runtime {
   let db: DbClient | null = null;
@@ -112,16 +114,15 @@ function createRuntime(env: Bindings): Runtime {
     bootstrapToken: env.SUPER_ADMIN_BOOTSTRAP_TOKEN?.trim() || '',
     bootstrapEmail: env.SUPER_ADMIN_BOOTSTRAP_EMAIL?.trim().toLowerCase() || '',
     resend,
+    sendEmail,
+    sendWhatsApp,
   };
 }
 
 function getRuntime(env: Bindings): Runtime {
-  const key = env as object;
-  const cached = runtimeCache.get(key);
-  if (cached) return cached;
-  const runtime = createRuntime(env);
-  runtimeCache.set(key, runtime);
-  return runtime;
+  if (runtimeCache) return runtimeCache;
+  runtimeCache = createRuntime(env);
+  return runtimeCache;
 }
 
 async function authenticate(c: any, next: () => Promise<void>) {
@@ -198,37 +199,20 @@ app.post('/api/notifications/send', authenticate, async (c) => {
   }
 
   if (authorized.channel === 'EMAIL') {
-    const outcome = runtime.resend
-      ? await runtime.resend.sendEmail(authorized.recipient, authorized.subject, authorized.message, authorized.fromName)
-      : { delivered: false, errorDetails: 'Email is not configured.' };
-    return c.json({ ...outcome, ...(outcome.delivered ? { sentAt: new Date().toISOString() } : {}) });
+    return c.json(await runtime.sendEmail({
+      to: authorized.recipient,
+      subject: authorized.subject,
+      text: authorized.message,
+      fromName: authorized.fromName,
+    }));
   }
-
-  const token = c.env.WHATSAPP_CLOUD_ACCESS_TOKEN?.trim();
-  if (!token || !authorized.whatsappPhoneNumberId) return c.json({
-    delivered: false, errorDetails: 'WhatsApp Cloud API is not configured.',
-  });
-  const digits = authorized.recipient.replace(/\D/g, '');
-  const version = c.env.WHATSAPP_API_VERSION?.trim() || 'v20.0';
-  const endpoint = `https://graph.facebook.com/${encodeURIComponent(version)}/${encodeURIComponent(authorized.whatsappPhoneNumberId)}/messages`;
-  const response = await fetch(endpoint, {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      messaging_product: 'whatsapp', to: digits, type: 'template',
-      template: {
-        name: authorized.whatsappApprovedTemplate, language: { code: 'en' },
-        ...(authorized.whatsappTemplateParams?.length ? { components: [{
-          type: 'body', parameters: authorized.whatsappTemplateParams.map((value) => ({ type: 'text', text: String(value).slice(0, 200) })),
-        }] } : {}),
-      },
-    }),
-  });
-  const result = await response.json().catch(() => ({})) as { messages?: { id?: string }[]; error?: { message?: string } };
-  if (!response.ok) return c.json({
-    delivered: false, errorDetails: result.error?.message || `WhatsApp Graph API HTTP ${response.status}`,
-  });
-  return c.json({ delivered: true, providerMessageId: result.messages?.[0]?.id || `wa_${Date.now()}`, sentAt: new Date().toISOString() });
+  return c.json(await runtime.sendWhatsApp({
+    phone: authorized.recipient,
+    phoneNumberId: authorized.whatsappPhoneNumberId,
+    templateName: authorized.whatsappApprovedTemplate,
+    templateParams: authorized.whatsappTemplateParams,
+    messageText: authorized.message,
+  }));
 });
 
 app.post('/api/admin/bootstrap', authenticate, async (c) => {
