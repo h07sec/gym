@@ -245,6 +245,8 @@ class RestTransaction implements DbTransaction {
 
   constructor(private readonly client: FirestoreRestClient, private readonly transactionId: string) {}
 
+  async get(ref: DbDocRef): Promise<DbDocSnap>;
+  async get(query: DbQuery): Promise<DbQuerySnap>;
   async get(refOrQuery: DbDocRef | DbQuery): Promise<DbDocSnap | DbQuerySnap> {
     if (refOrQuery instanceof RestDocumentReference) {
       const document = await this.client.getDocument(refOrQuery.path, this.transactionId);
@@ -407,7 +409,7 @@ export class FirestoreRestClient implements DbClient {
         if (value instanceof RestDocumentSnapshot) {
           const data = value.data() || {};
           const order = effectiveSorts[index]?.field;
-          if (order === '__name__') return { referenceValue: `projects/${this.account.project_id}/databases/(default)/documents/${value.ref.path}` };
+          if (order === '__name__') return { referenceValue: `projects/${this.account.project_id}/databases/${this.databaseId}/documents/${value.ref.path}` };
           return encodeValue(data[order || 'id']);
         }
         return encodeValue(value);
@@ -415,10 +417,12 @@ export class FirestoreRestClient implements DbClient {
       (structuredQuery as any).startAt = { values: cursorValues, before: false };
     }
 
-    const queryString = transactionId ? `?transaction=${encodeURIComponent(transactionId)}` : '';
-    const result = await this.request(`${parent}:runQuery${queryString}`, {
+    const result = await this.request(`${parent}:runQuery`, {
       method: 'POST',
-      body: JSON.stringify({ structuredQuery }),
+      body: JSON.stringify({
+        structuredQuery,
+        ...(transactionId ? { transaction: transactionId } : {}),
+      }),
     });
     const docs: DbQueryDocSnap[] = [];
     for (const item of Array.isArray(result) ? result : []) {
