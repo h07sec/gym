@@ -153,8 +153,8 @@ class RestDocumentSnapshot implements DbDocSnap, DbQueryDocSnap {
     this.value = document ? snapshotData(document) : undefined;
   }
 
-  data(): Record<string, unknown> | undefined {
-    return this.value;
+  data(): Record<string, unknown> {
+    return this.value || {};
   }
 }
 
@@ -170,12 +170,12 @@ class RestQuerySnapshot implements DbQuerySnap {
 
 class RestQuery implements DbQuery {
   constructor(
-    protected readonly client: FirestoreRestClient,
-    protected readonly collectionPath: string,
-    protected readonly filters: Filter[] = [],
-    protected readonly sorts: Sort[] = [],
-    protected readonly maxResults?: number,
-    protected readonly cursor?: unknown[],
+    readonly client: FirestoreRestClient,
+    readonly collectionPath: string,
+    readonly filters: Filter[] = [],
+    readonly sorts: Sort[] = [],
+    readonly maxResults?: number,
+    readonly cursor?: unknown[],
   ) {}
 
   where(field: string, op: '==' | '<=' | '<' | '>' | '>=', value: unknown): DbQuery {
