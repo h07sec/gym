@@ -25,7 +25,7 @@ type Bindings = {
 };
 type Variables = { user: { uid: string; email: string; emailVerified: boolean } };
 type WorkerEnv = { Bindings: Bindings; Variables: Variables };
-type WorkerExecutionContext = { waitUntil(promise: Promise<unknown>): void };
+type WorkerExecutionContext = ExecutionContext;
 type WorkerScheduledEvent = { cron: string; scheduledTime: number };
 type Runtime = {
   db: DbClient | null;
