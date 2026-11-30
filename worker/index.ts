@@ -25,7 +25,7 @@ type Bindings = {
 };
 type Variables = { user: { uid: string; email: string; emailVerified: boolean } };
 type WorkerEnv = { Bindings: Bindings; Variables: Variables };
-type WorkerExecutionContext = ExecutionContext;
+type WorkerExecutionContext = { waitUntil(promise: Promise<unknown>): void };
 type WorkerScheduledEvent = { cron: string; scheduledTime: number };
 type Runtime = {
   db: DbClient | null;
@@ -257,7 +257,7 @@ app.notFound((c) => c.json({ error: 'Not found' }, 404));
 
 export default {
   async fetch(request: Request, env: Bindings, ctx: WorkerExecutionContext): Promise<Response> {
-    const response = await app.fetch(request, env, ctx);
+    const response = await app.fetch(request, env, ctx as any);
     if (response.status === 404 && env.ASSETS && !new URL(request.url).pathname.startsWith('/api/')) {
       return env.ASSETS.fetch(request);
     }
