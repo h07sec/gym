@@ -25,6 +25,12 @@ type FirestoreValue = Record<string, unknown>;
 type Filter = { field: string; op: string; value: unknown };
 type Sort = { field: string; direction: 'ASCENDING' | 'DESCENDING' };
 
+function toArrayBuffer(bytes: Uint8Array): ArrayBuffer {
+  const buffer = new ArrayBuffer(bytes.byteLength);
+  new Uint8Array(buffer).set(bytes);
+  return buffer;
+}
+
 function base64Url(bytes: Uint8Array): string {
   let binary = '';
   for (const byte of bytes) binary += String.fromCharCode(byte);
@@ -300,7 +306,7 @@ export class FirestoreRestClient implements DbClient {
     if (!this.signingKey) {
       this.signingKey = await crypto.subtle.importKey(
         'pkcs8',
-        pemBytes(this.account.private_key),
+        toArrayBuffer(pemBytes(this.account.private_key)),
         { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' },
         false,
         ['sign'],
@@ -325,7 +331,7 @@ export class FirestoreRestClient implements DbClient {
     const signature = await crypto.subtle.sign(
       'RSASSA-PKCS1-v1_5',
       await this.getSigningKey(),
-      new TextEncoder().encode(unsigned),
+      toArrayBuffer(new TextEncoder().encode(unsigned)),
     );
     const assertion = `${unsigned}.${base64Url(new Uint8Array(signature))}`;
     const response = await fetch('https://oauth2.googleapis.com/token', {

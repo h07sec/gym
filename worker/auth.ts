@@ -9,6 +9,12 @@ const GOOGLE_FIREBASE_JWKS_URL =
   'https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com';
 const CLOCK_SKEW_SECONDS = 5;
 
+function toArrayBuffer(bytes: Uint8Array): ArrayBuffer {
+  const buffer = new ArrayBuffer(bytes.byteLength);
+  new Uint8Array(buffer).set(bytes);
+  return buffer;
+}
+
 function decodeBase64Url(value: string): Uint8Array {
   const normalized = value.replace(/-/g, '+').replace(/_/g, '/');
   const binary = atob(normalized + '='.repeat((4 - (normalized.length % 4)) % 4));
@@ -85,8 +91,8 @@ export async function verifyIdToken(token: string, projectId: string) {
   const valid = await crypto.subtle.verify(
     'RSASSA-PKCS1-v1_5',
     publicKey,
-    decodeBase64Url(parts[2]),
-    new TextEncoder().encode(`${parts[0]}.${parts[1]}`),
+    toArrayBuffer(decodeBase64Url(parts[2])),
+    toArrayBuffer(new TextEncoder().encode(`${parts[0]}.${parts[1]}`)),
   );
   if (!valid) throw new Error('Firebase ID token signature is invalid');
 
