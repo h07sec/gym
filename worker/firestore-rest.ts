@@ -306,7 +306,7 @@ export class FirestoreRestClient implements DbClient {
     if (!this.signingKey) {
       this.signingKey = await crypto.subtle.importKey(
         'pkcs8',
-        pemBytes(this.account.private_key),
+        toArrayBuffer(pemBytes(this.account.private_key)),
         { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' },
         false,
         ['sign'],
