@@ -29,6 +29,8 @@ jobs:
         run: |
           npm audit --json > /tmp/npm-audit.json || true
           node -e "const a=require('/tmp/npm-audit.json'); for (const [name,v] of Object.entries(a.vulnerabilities || {})) console.log(name + ': ' + v.severity + ', direct=' + v.isDirect + ', fix=' + JSON.stringify(v.fixAvailable)); console.log('Totals:', JSON.stringify(a.metadata?.vulnerabilities || {}));"
+          npm audit --omit=dev --json > /tmp/npm-audit-production.json || true
+          node -e "const a=require('/tmp/npm-audit-production.json'); for (const [name,v] of Object.entries(a.vulnerabilities || {})) console.log('PRODUCTION ' + name + ': ' + v.severity + ', via=' + JSON.stringify(v.via)); console.log('Production totals:', JSON.stringify(a.metadata?.vulnerabilities || {}));"
       - name: TypeScript typecheck
         run: npm run lint
       - name: Lint Firestore security rules
